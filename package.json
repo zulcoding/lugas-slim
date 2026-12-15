@@ -50,6 +50,8 @@
     "docs/okf/architecture"
   ],
   "scripts": {
+    "dev": "bun run examples/reference-app/server.ts",
+    "start": "bun run examples/reference-app/server.ts",
     "versions": "bun --version && tsc --version",
     "build:dist": "bun run scripts/release/build-dist.ts",
     "build:browser-client": "bun run scripts/release/build-browser-client.ts",
