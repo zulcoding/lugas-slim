@@ -336,27 +336,47 @@ export function createReferenceApp(options: ReferenceStoreOptions = {}) {
     } satisfies ReferenceServices,
     routes: {
       "/": {
-        GET: route({
-          openapi: {
-            operationId: "getIndex",
-            summary: "API overview and discovery links",
-            tags: ["System"],
-            responses: {
-              200: { description: "API metadata and links" },
+        GET: new Response(
+          `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lugas Reference Notes API</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 680px; margin: 3rem auto; padding: 0 1.25rem; color: #111827; line-height: 1.6; }
+    h1 { margin-bottom: 0.25rem; }
+    .note { color: #6b7280; margin-top: 0; }
+    ul { padding-left: 1.25rem; }
+    a { color: #2563eb; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { background: #f3f4f6; padding: 0.15rem 0.35rem; border-radius: 4px; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <h1>Lugas Reference Notes API</h1>
+  <p class="note">Status: <strong>ok</strong> &middot; Demo-only in-memory auth &amp; notes storage</p>
+  <h2>Explore</h2>
+  <ul>
+    <li><a href="/docs"><code>GET /docs</code></a> &mdash; Interactive Scalar API Reference</li>
+    <li><a href="/openapi.json"><code>GET /openapi.json</code></a> &mdash; OpenAPI 3.1 JSON Specification</li>
+    <li><a href="/health"><code>GET /health</code></a> &mdash; JSON Health Check</li>
+  </ul>
+  <h2>API Routes</h2>
+  <ul>
+    <li><code>POST /auth/register</code>, <code>POST /auth/login</code>, <code>GET /auth/me</code>, <code>POST /auth/logout</code></li>
+    <li><code>GET /notes</code>, <code>POST /notes</code>, <code>GET /notes/:id</code>, <code>PATCH /notes/:id</code>, <code>DELETE /notes/:id</code></li>
+  </ul>
+</body>
+</html>`,
+          {
+            status: 200,
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "x-content-type-options": "nosniff",
             },
           },
-          handler: () =>
-            json(200, {
-              name: "Lugas Reference Notes API" as const,
-              status: "ok" as const,
-              demoOnly: true as const,
-              links: {
-                health: "/health" as const,
-                openapi: "/openapi.json" as const,
-                docs: "/docs" as const,
-              },
-            }),
-        }),
+        ),
       },
       "/health": {
         GET: route({

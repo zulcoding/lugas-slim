@@ -73,17 +73,16 @@ describe("reference-app store & crypto unit tests", () => {
 });
 
 describe("GET / and GET /health", () => {
-  test("GET / returns 200 JSON overview with discovery links", async () => {
+  test("GET / returns 200 HTML overview with discovery links and allows preview embedding", async () => {
     const server = startApp();
-    const res = await server.client.get("/");
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.status).toBe(200);
-      expect(res.data.status).toBe("ok");
-      expect(res.data.links.health).toBe("/health");
-      expect(res.data.links.openapi).toBe("/openapi.json");
-      expect(res.data.links.docs).toBe("/docs");
-    }
+    const res = await server.fetch("/");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(res.headers.get("x-frame-options")).toBeNull();
+    const html = await res.text();
+    expect(html).toContain("/docs");
+    expect(html).toContain("/openapi.json");
+    expect(html).toContain("/health");
   });
 
   test("returns 200 JSON with status ok and security headers", async () => {
