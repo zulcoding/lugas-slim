@@ -1,0 +1,31 @@
+{
+  "version": 3,
+  "environment": {
+    "bunVersion": "1.4.0",
+    "platform": "linux",
+    "arch": "x64",
+    "cpuModel": "AMD EPYC",
+    "memoryTotalMb": 7964,
+    "commit": "44de4d1"
+  },
+  "thresholds": {
+    "plain-static": {
+      "releaseBlockMinRps": 30000,
+      "alertMinRps": 40000,
+      "targetRps": 60000
+    },
+    "plain-json": {
+      "releaseBlockMinRps": 25000,
+      "alertMinRps": 35000,
+      "targetRps": 50000
+    },
+    "validated-post": {
+      "releaseBlockMinRps": 15000,
+      "alertMinRps": 20000,
+      "targetRps": 30000
+    }
+  },
+  "typecheckBudgetMs": 2500,
+  "clientBundleMaxBytes": 25000,
+  "notes": "Thresholds derived from M5-002/003/004/005 measured evidence. Baseline updates require PR review. v2 (beta.4 attestation, 2026-09-11): typecheckBudgetMs 2000→2500 only — throughput thresholds and client bundle cap unchanged. The 2000ms budget was calibrated at M5-007 (316b854) before the M6–M9 batteries (assets, budgets, CORS, logging, OpenAPI, drizzle, cookies, WebSockets, health, multipart, telemetry, compression, rate-limit) grew the checked tree, and before @opentelemetry/api (M9-006 devDependency) resolved its types. Re-measured on the baseline host 2026-09-11 at 7fe452f: tsc --noEmit 1.98/2.18/2.27/2.19/2.32 s (median 2.19 s) — scope growth, not a regression; 2500ms preserves ~14% headroom and stays binding. v3 (beta.8 attestation, 2026-12-04): baseline host moved from the maintainer laptop (13th Gen Intel(R) Core(TM) i5-13420H, 15 GiB) to a dedicated 4-vCPU KVM guest whose lscpu model string is the generic \"AMD EPYC\" (8 GiB; Instabox sandbox; owner decision 2026-12-03). The laptop no longer offers a quiet measurement host, and release mode reports a differing cpuModel as an alert that the packet builder refuses, so evidence is acceptable only from the recorded host. Thresholds, typecheckBudgetMs and clientBundleMaxBytes are UNCHANGED — confirmed on the new host, not re-derived: at 44de4d1 with Bun 1.4.0, load 0.47 before / 1.75 after, steal 0.01%, two independent 5-run rounds measured plain-static 140,975 / 140,779 rps, plain-json 104,455 / 103,795 rps, validated-post 59,633 / 58,470 rps (lowest single sample 55,299; every sample ≥ target), and 7 standalone tsc --noEmit runs took 1372-1591 ms (median 1497 ms) against the 2500 ms budget; client bundle 16,589 B. Limits of this anchor: the guest exposes no SKU or frequency, so a different EPYC host passes the cpuModel comparison, and the unchanged targets sit at about 43% (plain-static), 48% (plain-json) and 50% (validated-post) of what this host measures — raising them is a separate owner decision."
+}
