@@ -73,16 +73,33 @@ describe("reference-app store & crypto unit tests", () => {
 });
 
 describe("GET / and GET /health", () => {
-  test("GET / returns 200 HTML overview with discovery links and allows preview embedding", async () => {
+  test("GET / returns 200 JSON overview with discovery links", async () => {
     const server = startApp();
-    const res = await server.fetch("/");
+    const res = await server.client.get("/");
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.status).toBe(200);
+      expect(res.data.status).toBe("ok");
+      expect(res.data.links.health).toBe("/health");
+      expect(res.data.links.openapi).toBe("/openapi.json");
+      expect(res.data.links.docs).toBe("/docs");
+    }
+  });
+
+  test("GET /preview returns 200 HTML landing; GET / stays typed JSON", async () => {
+    const server = startApp();
+    const res = await server.fetch("/preview");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
-    expect(res.headers.get("x-frame-options")).toBeNull();
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     const html = await res.text();
     expect(html).toContain("/docs");
     expect(html).toContain("/openapi.json");
     expect(html).toContain("/health");
+    const root = await server.fetch("/");
+    expect(root.headers.get("content-type")).toContain("application/json");
+    expect(root.headers.get("x-frame-options")).toBe("deny");
   });
 
   test("returns 200 JSON with status ok and security headers", async () => {

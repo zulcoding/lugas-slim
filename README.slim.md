@@ -4,7 +4,7 @@
 Repository : zulcoding/lugas-slim
 Purpose    : Google AI Studio development mirror (import limit 1000 files)
 Source     : zulcoding/lugas
-Source SHA : 26df6d4d95bc308d8f7555cb20bd22843ae308aa
+Source SHA : 9a9ece9d3d9a5ab9ce851760a382b72f66967f7b
 Upstream   : ther12k/lugas@e6c253e
 Status     : NON-CANONICAL / NOT FOR PUBLISH
 Release    : Beta.9 DRAFT NOT QUALIFIED
@@ -13,7 +13,7 @@ Files      : 878 (877 manifest incl. 5 spikes/type-contract + 7 .github restored
 ```
 
 Manifest (Astra 6.3 High, 2026-12-15, confidence 91/100): INCLUDE `src/** tests/** examples/** scripts/** benchmarks/** website/** docs/** artifacts/** skills/**` + 19 root files (AGENTS, CHANGELOG, README, LICENSE, NOTICE, GOVERNANCE, CONTRIBUTING, SECURITY, SUPPORT, CODE_OF_CONDUCT, package.json, bun.lock, tsconfig.json, tsconfig.dist.json, .gitignore, .bun-version, llms.txt, llms-full.txt, consumer-fixture.ts).
-EXCLUDE 375 files: `docs/reports/**` (291, historical evidence), `docs/releases/**` (55, release qualification stays in main repo), `docs/owner-decisions/**` (21), `spikes/cli-import/**` (8, experiments).
+EXCLUDE 376 files: `docs/reports/**` (292, historical evidence), `docs/releases/**` (55, release qualification stays in main repo), `docs/owner-decisions/**` (21), `spikes/cli-import/**` (8, experiments).
 Known limitation: verifiers/tests asserting excluded evidence may fail as SLIM_MISSING_CONTEXT; never delete assertions or fake evidence to go green. Full `bun run verify` in the main repo is mandatory before merge.
 
 ## Rules

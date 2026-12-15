@@ -50,8 +50,6 @@
     "docs/okf/architecture"
   ],
   "scripts": {
-    "dev": "HOST=0.0.0.0 bun run examples/reference-app/server.ts",
-    "start": "HOST=0.0.0.0 bun run examples/reference-app/server.ts",
     "example:reference": "bun run examples/reference-app/server.ts",
     "versions": "bun --version && tsc --version",
     "build:dist": "bun run scripts/release/build-dist.ts",
