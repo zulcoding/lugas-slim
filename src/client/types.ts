@@ -134,17 +134,29 @@ type ValidationFailedOutcome = {
   readonly body: FrameworkProblemBody<"VALIDATION_FAILED", 422>;
 };
 
-/** JSON-body route failures: parse (415/400) then validate (422). */
+/**
+ * JSON-body route failures, in execution order: media type (415), budget
+ * (413), parse (400), then validate (422). SEC-001: a framework-parsed
+ * JSON body always has an
+ * effective byte budget (route `budget` ?? app `bodyBudget` ?? 1 MiB
+ * default, clamped by the serve ceiling), so 413 is a declared-capability
+ * outcome like the multipart one. The payload is ABSENTABLE for the same
+ * reason: Bun's transport ceiling can bare-413 the request before the
+ * framework sees it (`docs/body-limits.md`). Narrow before reading Problem
+ * fields; the decoder never manufactures a body.
+ */
 type JsonBodyFailureOutcomes =
   | ValidationFailedOutcome
   | { readonly status: 415; readonly body: FrameworkProblemBody<"UNSUPPORTED_MEDIA_TYPE", 415> }
-  | { readonly status: 400; readonly body: FrameworkProblemBody<"MALFORMED_JSON", 400> };
+  | { readonly status: 400; readonly body: FrameworkProblemBody<"MALFORMED_JSON", 400> }
+  | { readonly status: 413; readonly body: FrameworkProblemBody<"BODY_BUDGET_EXCEEDED", 413> | undefined };
 
 /**
  * Multipart (`form()`) route failures: media type (415), platform parse
  * (400 MALFORMED_MULTIPART), and 413. The 413 payload is ABSENTABLE: the
  * Lugas-level 413s always carry a Problem Details body (FORM_LIMIT via the
- * unconditional form() defaults; BODY_BUDGET when a budget is configured),
+ * unconditional form() defaults; BODY_BUDGET via the always-effective
+ * parser budget, 1 MiB by default since SEC-001),
  * but the transport ceiling can reject the same request with a BARE 413 and
  * no body before the framework sees it (`docs/body-limits.md`) — declaring
  * `form()` does not exclude that path. Consumers MUST narrow before reading
@@ -161,19 +173,18 @@ type MultipartFailureOutcomes =
  * outcomes possible regardless of handler code.
  *
  * - any declared schema slot (params/query/headers/body) → 422 VALIDATION_FAILED
- * - a declared standard-schema body additionally → 415 UNSUPPORTED_MEDIA_TYPE
- *   and 400 MALFORMED_JSON (the framework parses the body before validating)
+ * - a declared standard-schema body additionally → 415 UNSUPPORTED_MEDIA_TYPE,
+ *   400 MALFORMED_JSON, and 413 BODY_BUDGET_EXCEEDED (the framework parses
+ *   the body before validating, always under an effective byte budget —
+ *   1 MiB by default since SEC-001; the budget VALUE is runtime
+ *   configuration, its existence is not)
  * - a `form()` body → the multipart failure set above (no 422: a form body
  *   has no schema to validate against; params/query/headers schemas on the
  *   same route still contribute 422 through their own branches)
  *
- * Deliberately NOT included:
- * - 413 for JSON-schema routes: budget applicability (route `budget`, app
- *   default, serve ceiling) is runtime configuration invisible to the type,
- *   and the transport ceiling emits a BARE 413 with no Problem document
- *   (`docs/body-limits.md`) — an out-of-union 413 still arrives safely
- *   through the runtime fallback (the decoder keys off the actual response,
- *   `parse-response.ts`).
+ * Both 413 branches type their payload as absentable: the transport ceiling
+ * emits a BARE 413 with no Problem document (`docs/body-limits.md`), which
+ * the decoder surfaces as `body: undefined` rather than manufacturing one.
  */
 type FrameworkFailureOutcomes<TEntry> = TEntry extends { readonly input: infer I }
   ? (I extends { readonly body?: infer B }

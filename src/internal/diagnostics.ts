@@ -37,6 +37,7 @@ export type DiagnosticCode =
   | "LUGAS_TELEMETRY_001"
   | "LUGAS_COMPRESSION_001" | "LUGAS_ETAG_001"
   | "LUGAS_RATE_LIMIT_001"
+  | "LUGAS_ORIGIN_001"
   | "LUGAS_HEADERS_001"
   | "LUGAS_HEALTH_001" | "LUGAS_HEALTH_002"
   | "LUGAS_SPA_001" | "LUGAS_SPA_002"
@@ -82,7 +83,7 @@ export const DIAGNOSTIC_CATALOG: ReadonlyArray<CatalogEntry> = [
   { code: "LUGAS_ASSET_002", thrownBy: "defineApp()", meaning: "ambiguous asset/API ownership", hint: "asset declarations and API routes must own disjoint paths; change one of them" },
   { code: "LUGAS_ASSET_003", thrownBy: "defineApp()", meaning: "asset declaration does not point at existing content", hint: "check the filesystem path (relative paths resolve from process working directory)" },
   { code: "LUGAS_ASSET_004", thrownBy: "defineApp()", meaning: "native directory mounts unsupported on this platform", hint: "assets.dirs requires Linux with openat2(RESOLVE_IN_ROOT); use explicit assets.files on other platforms" },
-  { code: "LUGAS_BODY_001", thrownBy: "defineApp() / route()", meaning: "invalid body budget configuration", hint: "budget must be a positive integer number of bytes" },
+  { code: "LUGAS_BODY_001", thrownBy: "defineApp() / route() / serve()", meaning: "invalid body budget configuration", hint: "budget and maxRequestBodySize must be positive integer numbers of bytes" },
   { code: "LUGAS_BODY_002", thrownBy: "defineApp()", meaning: "body budget requires a declared framework-parsed body", hint: "declare a body schema on the route or remove the budget" },
   { code: "LUGAS_BODY_003", thrownBy: "serve()", meaning: "body budget above the configured server ceiling", hint: "an override relaxes the default, never the ceiling; lower the budget or raise maxRequestBodySize" },
   { code: "LUGAS_CORS_001", thrownBy: "defineApp()", meaning: "invalid cors configuration", hint: "allowed keys: origin, methods, allowedHeaders, exposedHeaders, credentials, maxAge" },
@@ -97,7 +98,7 @@ export const DIAGNOSTIC_CATALOG: ReadonlyArray<CatalogEntry> = [
   { code: "LUGAS_DRIZZLE_001", thrownBy: "drizzleService()", meaning: "value is not a recognizable Drizzle instance", hint: "drizzleService({ db }) requires an object with select, insert, update, and delete functions; the adapter never imports drizzle-orm" },
   { code: "LUGAS_DRIZZLE_002", thrownBy: "drizzleService()", meaning: "invalid closeOnDispose option or no closable $client", hint: "closeOnDispose must be a boolean and requires db.$client.close to be a function; compose service() directly for clients that dispose differently" },
   { code: "LUGAS_COOKIE_001", thrownBy: "cookie()", meaning: "invalid cookie name or value token", hint: "names are RFC 6265 tokens; values exclude whitespace, DQUOTE, comma, semicolon, and backslash — encode other characters" },
-  { code: "LUGAS_COOKIE_002", thrownBy: "cookie()", meaning: "invalid cookie attributes or attribute combination", hint: 'sameSite "none" requires secure; path/domain are non-empty strings; maxAge is an integer; expires is a valid Date' },
+  { code: "LUGAS_COOKIE_002", thrownBy: "cookie()", meaning: "invalid cookie attributes or attribute combination", hint: "use documented attribute keys and values; check Path, Domain, age, expiry, Secure, and prefix requirements in docs/cookies.md" },
   { code: "LUGAS_WS_001", thrownBy: "websocket()", meaning: "invalid websocket configuration", hint: "allowed keys: before, params, query, headers, message, open, close, drain; message is required" },
   { code: "LUGAS_WS_002", thrownBy: "serve()", meaning: "custom websocket option conflicts with declared websocket() routes", hint: "websocket routes are served by Lugas; remove the serve() websocket option" },
   { code: "LUGAS_FORM_001", thrownBy: "form()", meaning: "invalid form limits configuration", hint: "allowed keys: maxFields, maxFiles, maxFileSize; limits are positive integers" },
@@ -105,6 +106,7 @@ export const DIAGNOSTIC_CATALOG: ReadonlyArray<CatalogEntry> = [
   { code: "LUGAS_COMPRESSION_001", thrownBy: "defineApp()", meaning: "invalid compression configuration", hint: "pass compression: true or { encodings?: [\"gzip\",\"deflate\"], minSize?, types? }" },
   { code: "LUGAS_ETAG_001", thrownBy: "defineApp()", meaning: "invalid etag configuration", hint: "pass etag: true or { weak?: boolean }" },
   { code: "LUGAS_RATE_LIMIT_001", thrownBy: "rateLimit()", meaning: "invalid rate-limit configuration", hint: "allowed keys: limit, windowMs, store, key, keyPrefix, message; limit/windowMs are positive integers and store implements get()/increment()" },
+  { code: "LUGAS_ORIGIN_001", thrownBy: "csrfGuard(), websocketOriginGuard()", meaning: "invalid trusted origins configuration", hint: "pass { trustedOrigins: [...] } with unique, exact serialized http/https origins" },
   { code: "LUGAS_HEADERS_001", thrownBy: "defineApp()", meaning: "invalid secureHeaders configuration", hint: "pass secureHeaders: true or { contentSecurityPolicy?: string, hstsMaxAge?: number }; CSP is strictly opt-in" },
   { code: "LUGAS_HEALTH_001", thrownBy: "defineApp()", meaning: "invalid health configuration", hint: "pass health: true or { livenessPath?: string, readinessPath?: string }; paths are concrete and must differ" },
   { code: "LUGAS_HEALTH_002", thrownBy: "defineApp()", meaning: "health endpoint path collision with a route or asset", hint: "rename the health endpoint: health: { livenessPath: '/healthz' }" },

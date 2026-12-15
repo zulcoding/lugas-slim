@@ -4,11 +4,12 @@
  * Run:
  *   bun run examples/reference-app/server.ts
  *   PORT=4000 bun run examples/reference-app/server.ts
+ *   HOST=0.0.0.0 only when external access is explicitly wanted (demo auth, in-memory store).
  */
 import { app } from "./app";
 
 const port = Number(process.env.PORT ?? 3000);
-const hostname = process.env.HOST ?? "0.0.0.0";
+const hostname = process.env.HOST ?? "127.0.0.1";
 const server = app.serve({
   port,
   hostname,

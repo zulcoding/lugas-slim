@@ -58,7 +58,7 @@ Declaring `body` opts the route into framework body parsing:
 - **Media type**: `application/json` is parsed; other content types are rejected with `415` (`UNSUPPORTED_MEDIA_TYPE`) before your handler runs.
 - **Malformed JSON** fails with `400` (`MALFORMED_JSON`).
 - **Validation failure** fails with `422` (`VALIDATION_FAILED`).
-- Both limits interact: a route with a `body` participates in the [body budget](./body-limits.md) system — `defineApp({ bodyBudget })` sets the app default, `route({ budget })` overrides per route, and `serve({ maxRequestBodySize })` is the transport ceiling that always wins. Over-budget requests die with `413` Problem Details (`BODY_BUDGET_EXCEEDED`) before validation.
+- **Body size:** Declared JSON and multipart bodies have a 1 MiB [byte budget](./body-limits.md) unless overridden by `route({ budget })` or `defineApp({ bodyBudget })`. The configured `serve({ maxRequestBodySize })` ceiling always wins. Exceeding the parser budget returns `413` Problem Details (`BODY_BUDGET_EXCEEDED`) before body validation; a Bun transport rejection is a bare `413`.
 
 ## The failure contract
 

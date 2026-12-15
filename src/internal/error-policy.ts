@@ -60,11 +60,11 @@ export function resolvePolicies(config: {
  * development error page. Such failures fall back to the redacted default
  * 500 problem.
  */
-export function withErrorPolicy<T extends (request: Request) => Response | Promise<Response>>(
+export function withErrorPolicy<T extends (request: Request, server?: Bun.Server<unknown>) => Response | Promise<Response>>(
   handler: T,
   onError: ErrorPolicy,
   routeId: string,
-): (request: Request) => Response | Promise<Response> {
+): (request: Request, server?: Bun.Server<unknown>) => Response | Promise<Response> {
   const handleError = (error: unknown, request: Request): Response | Promise<Response> => {
     if (onError === defaultOnError) {
       return defaultOnError(error, request, routeId);
@@ -86,9 +86,9 @@ export function withErrorPolicy<T extends (request: Request) => Response | Promi
       return redactedFallbackResponse(request);
     }
   };
-  return function withErrorPolicyHandler(request: Request): Response | Promise<Response> {
+  return function withErrorPolicyHandler(request: Request, server?: Bun.Server<unknown>): Response | Promise<Response> {
     try {
-      const result = handler(request);
+      const result = handler(request, server);
       if (!(result instanceof Response) && isPromiseLike(result)) {
         return Promise.resolve(result).catch((cause: unknown) => handleError(cause, request));
       }

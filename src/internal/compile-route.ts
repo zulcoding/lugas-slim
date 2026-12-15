@@ -15,7 +15,7 @@ import type { BudgetsContext } from "./body-budget";
 
 export type CompiledRoute = {
   routeId: string;
-  handler: (request: Request) => Response | Promise<Response>;
+  handler: (request: Request, server?: Bun.Server<unknown>) => Response | Promise<Response>;
   isAsync: boolean;
 };
 

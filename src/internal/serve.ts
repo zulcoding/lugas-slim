@@ -1,4 +1,5 @@
 /** Native Bun server assembly for `app.serve()` (M1-015, M4R1-001, M7-004). */
+import { registerServerCeiling } from "./body-budget";
 import { defaultNotFound } from "./error-policy";
 import { diagnostic } from "./diagnostics";
 import { corsWrapFallback } from "./cors";
@@ -65,8 +66,17 @@ export function serveApp(prepared: PreparedApp, options: SafeServeOptions = {}):
   // rejected serve() never runs service init (and never needs rollback).
   // M7-003: the ceiling is the explicitly configured serve-time
   // `maxRequestBodySize`. Above-ceiling budgets are rejected at startup;
-  // otherwise the ceiling slot enables clamping during enforcement.
+  // otherwise the ceiling is bound to this listener for clamping.
   const ceiling = options.maxRequestBodySize;
+  // SEC-001: Bun accepts non-finite/non-integer ceilings without complaint;
+  // a NaN/Infinity ceiling would silently disable clamping comparisons, so
+  // the numeric domain is validated here, before bind and lifecycle init.
+  if (ceiling !== undefined && (typeof ceiling !== "number" || !Number.isSafeInteger(ceiling) || ceiling <= 0)) {
+    throw diagnostic("LUGAS_BODY_001", "serve(): 'maxRequestBodySize' must be a positive integer number of bytes", {
+      hint: "the server ceiling clamps every body budget; omit it to use Bun's runtime default",
+      context: { key: "maxRequestBodySize" },
+    });
+  }
   if (typeof ceiling === "number") {
     const over: string[] = [];
     if (prepared.budgets.appDefault !== undefined && prepared.budgets.appDefault > ceiling) {
@@ -163,13 +173,12 @@ export function serveApp(prepared: PreparedApp, options: SafeServeOptions = {}):
       console.error(`[lugas] service initialization failed: ${error instanceof Error ? error.message : String(error)}`);
     },
   });
-  // CA-22 review round: shared prepared-state mutations happen only after
-  // Bun.serve() succeeds, so a failed serve() leaves no trace for a retry.
-  // (JS is single-threaded and serveApp returns synchronously, so no
-  // request handler can run before this arming.)
-  // The body ceiling from a failed serve() must not leak onto a retry
-  // that omits maxRequestBodySize.
-  if (typeof ceiling === "number") prepared.budgets.ceilingRef.current = ceiling;
+  // SEC-001 (Dot review): bind the ceiling to THIS listener only, after
+  // Bun.serve() succeeds — a failed serve() registers nothing, and a
+  // later listener with a different ceiling cannot change this one's
+  // parser behavior. (JS is single-threaded and serveApp returns
+  // synchronously, so no request handler can run before this arming.)
+  registerServerCeiling(prepared.budgets, server, typeof ceiling === "number" ? ceiling : undefined);
   // Hold traffic until initialization settles; a startup failure answers
   // held requests with a redacted 503 problem (see prepareApp gateHandler).
   // When no lifecycle services are registered, the gate remains settled

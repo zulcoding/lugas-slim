@@ -307,6 +307,7 @@ export const app = defineApp({
         before: [session],
         headers: cookieHeader,
         params: idParams,
+        budget: 3 * 1024 * 1024, // Leave room for multipart framing and let the per-file limit reject oversized avatars.
         body: form({ maxFiles: 1, maxFileSize: 1024 * 1024 }),
         handler: (ctx) => {
           const avatar = ctx.body.files["avatar"];

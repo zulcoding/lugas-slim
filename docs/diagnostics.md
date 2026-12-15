@@ -31,7 +31,7 @@ Client-side codes `LUGAS_CLIENT_001`–`010` are defined in
 | LUGAS_ASSET_003 | defineApp() assets | asset declaration does not point at existing content | check the filesystem path (relative paths resolve from the process working directory) |
 | LUGAS_ASSET_004 | defineApp() assets | native directory mounts unsupported on this platform | assets.dirs requires Linux with openat2(RESOLVE_IN_ROOT); use explicit assets.files on other platforms |
 | LUGAS_LIFECYCLE_001 | service() | invalid service lifecycle descriptor | use service({ name, value, init?, dispose? }) with a non-empty name |
-| LUGAS_BODY_001 | defineApp() / route() | invalid body budget configuration | budget must be a positive integer number of bytes |
+| LUGAS_BODY_001 | defineApp() / route() / serve() | invalid body budget configuration | budget and maxRequestBodySize must be positive integer numbers of bytes |
 | LUGAS_BODY_002 | defineApp() | body budget requires a declared framework-parsed body | declare a body schema on the route or remove the budget |
 | LUGAS_BODY_003 | serve() | body budget above the configured server ceiling | an override relaxes the default, never the ceiling; lower the budget or raise maxRequestBodySize |
 | LUGAS_CORS_001 | defineApp() | invalid cors configuration | allowed keys: origin, methods, allowedHeaders, exposedHeaders, credentials, maxAge |
@@ -49,6 +49,7 @@ Client-side codes `LUGAS_CLIENT_001`–`010` are defined in
 | LUGAS_COMPRESSION_001 | defineApp() | invalid compression configuration | pass compression: true or { encodings?: ["gzip","deflate"], minSize?, types? } |
 | LUGAS_ETAG_001 | defineApp() | invalid etag configuration | pass etag: true or { weak?: boolean } |
 | LUGAS_RATE_LIMIT_001 | rateLimit() | invalid rate-limit configuration | allowed keys: limit, windowMs, store, key, keyPrefix, message; limit/windowMs are positive integers and store implements get()/increment() |
+| LUGAS_ORIGIN_001 | csrfGuard(), websocketOriginGuard() | invalid trusted origins configuration | pass `{ trustedOrigins: [...] }` with unique, exact serialized http/https origins |
 | LUGAS_TELEMETRY_001 | defineApp() | invalid telemetry configuration | allowed keys: onRequestStart, onRequestEnd; both are functions |
 | LUGAS_FORM_001 | form() | invalid form limits configuration | allowed keys: maxFields, maxFiles, maxFileSize; limits are positive integers |
 | LUGAS_HEADERS_001 | defineApp() | invalid secureHeaders configuration | pass secureHeaders: true or { contentSecurityPolicy?: string, hstsMaxAge?: number }; CSP is strictly opt-in |
@@ -58,7 +59,7 @@ Client-side codes `LUGAS_CLIENT_001`–`010` are defined in
 | LUGAS_SPA_002 | defineApp() | SPA navigation ownership collision | navigations must not overlap routes, assets, health, openapi endpoints, or each other (ADR-0037) |
 | LUGAS_WS_001 | websocket() | invalid websocket configuration | allowed keys: before, params, query, headers, message, open, close, drain; message is required |
 | LUGAS_WS_002 | serve() | custom websocket option conflicts with declared websocket() routes | websocket routes are served by Lugas; remove the serve() websocket option |
-| LUGAS_COOKIE_002 | cookie() | invalid cookie attributes or attribute combination | sameSite "none" requires secure; path/domain are non-empty strings; maxAge is an integer; expires is a valid Date |
+| LUGAS_COOKIE_002 | cookie() | invalid cookie attributes or attribute combination | use documented attribute keys and values; check Path, Domain, age, expiry, Secure, and prefix requirements in [`docs/cookies.md`](cookies.md#setting-cookies) |
 | LUGAS_MODULE_001 | defineModule() | config must be an object | pass defineModule({ name, routes }) |
 | LUGAS_MODULE_002 | defineModule() | unknown config key | allowed keys: name, routes |
 | LUGAS_MODULE_003 | defineModule() | 'name' must be a non-empty string | module names appear in manifests; use stable names |

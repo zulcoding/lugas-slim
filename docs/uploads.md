@@ -11,7 +11,7 @@ tags:
 
 # File uploads
 
-`form()` is a first-party body codec for `multipart/form-data`: **bounded** by the [body budget](./body-limits.md) (the raw body is refused at the cap *before* parsing), parsed by the platform's `FormData` implementation (Lugas ships no MIME parser), and delivered to handlers as plain maps with **native `File` values**. See [ADR-0030](https://github.com/ther12k/lugas/blob/main/docs/okf/decisions/0030-multipart-forms.md).
+`form()` is a first-party body codec for `multipart/form-data`. Lugas enforces the [body budget](./body-limits.md) before parsing with the platform's `FormData` implementation, then delivers plain maps with **native `File` values** to handlers. Lugas ships no MIME parser. See [ADR-0030](https://github.com/ther12k/lugas/blob/main/docs/okf/decisions/0030-multipart-forms.md).
 
 ## Declaring an upload route
 
@@ -19,6 +19,7 @@ tags:
 import { form, json, route } from "lugas";
 
 route({
+  budget: 6 * 1024 * 1024,  // total raw bytes, including multipart framing
   body: form({
     maxFields: 32,            // text parts (default 64)
     maxFiles: 4,              // file parts (default 16)
@@ -36,13 +37,11 @@ route({
 
 ## Bounded consumption
 
-The battery's point: uploads are the heaviest request class, so they are held to the [body budget](./body-limits.md) like every framework-parsed body:
+The default raw-body budget is **1 MiB**, including multipart framing, fields, and files. An upload above it needs an explicit `route({ budget })` (as above) or `defineApp({ bodyBudget })`. Leave room for framing and other parts, and keep explicit budgets at or below the configured `serve({ maxRequestBodySize })` ceiling.
 
 1. A `Content-Length` above the effective budget is refused **before reading** — `413 BODY_BUDGET_EXCEEDED`.
 2. Otherwise the body is read stream-wise; crossing the cap aborts the read — `413`, never a partial parse.
-3. Only bytes within the cap ever reach a parser.
-
-The effective budget is the usual composition: app `bodyBudget` default, per-route `budget` override, `serve({ maxRequestBodySize })` ceiling that always wins.
+3. Exactly the effective budget is accepted by the byte gate; only bodies within it reach the multipart parser.
 
 ## Limits
 
@@ -52,7 +51,7 @@ The effective budget is the usual composition: app `bodyBudget` default, per-rou
 | `maxFiles` | 16 | `413 FORM_LIMIT_EXCEEDED` |
 | `maxFileSize` | 10 MiB (per file) | `413 FORM_LIMIT_EXCEEDED` |
 
-Limits are positive integers validated at `form()` creation (`LUGAS_FORM_001` on violations, including unknown keys). Byte overruns and shape overruns are both `413` — "too large" — with distinct `code` values (`BODY_BUDGET_EXCEEDED` vs `FORM_LIMIT_EXCEEDED`) so clients can tell which bound fired.
+These are shape limits applied inside the raw-body budget. The 10 MiB `maxFileSize` default does not raise the 1 MiB byte budget. Limits are positive integers validated at `form()` creation (`LUGAS_FORM_001` on violations, including unknown keys). Byte overruns and shape overruns are both `413` with distinct `code` values (`BODY_BUDGET_EXCEEDED` vs `FORM_LIMIT_EXCEEDED`). A transport rejection from Bun is a bare `413` without either Problem Details code.
 
 ## Multiplicity: repeated part names
 

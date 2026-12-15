@@ -33,6 +33,7 @@ import { createReferenceStore, type ReferenceStore, type ReferenceStoreOptions }
 export type ReferenceServices = {
   readonly store: ReferenceStore;
   readonly startedAtMs: number;
+  readonly now: () => number;
 };
 
 const { route, guard } = bindServices<ReferenceServices>();
@@ -312,7 +313,8 @@ const notesModule = defineModule({
 
 export function createReferenceApp(options: ReferenceStoreOptions = {}) {
   const store = createReferenceStore(options);
-  const startedAtMs = (options.now ?? Date.now)();
+  const now = options.now ?? Date.now;
+  const startedAtMs = now();
 
   return defineApp({
     secureHeaders: true,
@@ -330,6 +332,7 @@ export function createReferenceApp(options: ReferenceStoreOptions = {}) {
     services: {
       store,
       startedAtMs,
+      now,
     } satisfies ReferenceServices,
     routes: {
       "/": {
@@ -369,7 +372,7 @@ export function createReferenceApp(options: ReferenceStoreOptions = {}) {
             json(200, {
               status: "ok" as const,
               service: "lugas-reference-app" as const,
-              uptimeMs: Math.max(0, Date.now() - ctx.services.startedAtMs),
+              uptimeMs: Math.max(0, ctx.services.now() - ctx.services.startedAtMs),
             }),
         }),
       },

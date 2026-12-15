@@ -1,8 +1,9 @@
 /**
  * RF-3 runtime round-trip: the framework failure statuses that are now part
  * of the typed contract actually arrive as those typed branches — a client
- * can branch on 422/415/400 without casts, and an out-of-union status (bare
- * transport 413) still decodes safely through the actual-response fallback.
+ * can branch on 422/415/400/413 without casts. Since SEC-001 the 413
+ * BODY_BUDGET branch is in the union (1 MiB default parser budget) with an
+ * absentable payload, because Bun's bare transport 413 carries no body.
  */
 import { afterAll, describe, expect, test } from "bun:test";
 import { createTestServer } from "../../src/testing";
@@ -39,8 +40,9 @@ describe("client framework-failure branches", () => {
     });
     if (!res.ok) {
       expect(res.status).toBe(422);
-      expect(res.error.code).toBe("VALIDATION_FAILED");
-      expect(res.error.issues?.[0]?.message).toBeTruthy();
+      // `error` is absentable on the 413 branch, so narrow before reading.
+      expect(res.error?.code).toBe("VALIDATION_FAILED");
+      expect(res.error?.issues?.[0]?.message).toBeTruthy();
     } else {
       throw new Error("expected the 422 failure branch");
     }
@@ -82,7 +84,21 @@ describe("client framework-failure branches", () => {
     }
   });
 
-  test("an out-of-union status (transport 413) decodes safely via the fallback", async () => {
+  test("oversized JSON body arrives as the typed 413 BODY_BUDGET_EXCEEDED branch (SEC-001 default)", async () => {
+    const client = createClient<API>({ baseUrl: server.url });
+    const res = await client.put("/users/:id", {
+      params: { id: "u1" },
+      body: { name: "x".repeat(1024 * 1024) },
+    });
+    if (!res.ok) {
+      expect(res.status).toBe(413);
+      expect(res.error?.code).toBe("BODY_BUDGET_EXCEEDED");
+    } else {
+      throw new Error("expected the 413 failure branch");
+    }
+  });
+
+  test("bare transport 413 (ceiling below budget) carries no Problem body", async () => {
     const server2 = app.serve({ port: 0, development: false, maxRequestBodySize: 16 });
     try {
       const res = await fetch(`${server2.url}/users/u1`, {
@@ -91,9 +107,21 @@ describe("client framework-failure branches", () => {
         body: JSON.stringify({ name: "x".repeat(256) }),
       });
       // Bun's transport ceiling emits a bare 413 with an empty body — the
-      // documented non-Problem 413 that stays OUT of the typed union.
+      // documented non-Problem 413 behind the absentable 413 payload.
       expect(res.status).toBe(413);
       expect(await res.text()).toBe("");
+      // The typed client decodes the same wire truth into the absentable
+      // 413 branch: status present, error undefined, nothing manufactured.
+      const client = createClient<API>({ baseUrl: server2.url.origin });
+      const typed = await client.put("/users/:id", {
+        params: { id: "u1" },
+        body: { name: "x".repeat(256) },
+      });
+      expect(typed.ok).toBe(false);
+      if (!typed.ok) {
+        expect(typed.status).toBe(413);
+        expect(typed.error).toBeUndefined();
+      }
     } finally {
       server2.stop(true);
     }

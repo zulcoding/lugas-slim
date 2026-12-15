@@ -61,9 +61,9 @@
   },
   {
     "code": "LUGAS_BODY_001",
-    "thrownBy": "defineApp() / route()",
+    "thrownBy": "defineApp() / route() / serve()",
     "meaning": "invalid body budget configuration",
-    "hint": "budget must be a positive integer number of bytes"
+    "hint": "budget and maxRequestBodySize must be positive integer numbers of bytes"
   },
   {
     "code": "LUGAS_BODY_002",
@@ -153,7 +153,7 @@
     "code": "LUGAS_COOKIE_002",
     "thrownBy": "cookie()",
     "meaning": "invalid cookie attributes or attribute combination",
-    "hint": "sameSite \"none\" requires secure; path/domain are non-empty strings; maxAge is an integer; expires is a valid Date"
+    "hint": "use documented attribute keys and values; check Path, Domain, age, expiry, Secure, and prefix requirements in docs/cookies.md"
   },
   {
     "code": "LUGAS_WS_001",
@@ -196,6 +196,12 @@
     "thrownBy": "rateLimit()",
     "meaning": "invalid rate-limit configuration",
     "hint": "allowed keys: limit, windowMs, store, key, keyPrefix, message; limit/windowMs are positive integers and store implements get()/increment()"
+  },
+  {
+    "code": "LUGAS_ORIGIN_001",
+    "thrownBy": "csrfGuard(), websocketOriginGuard()",
+    "meaning": "invalid trusted origins configuration",
+    "hint": "pass { trustedOrigins: [...] } with unique, exact serialized http/https origins"
   },
   {
     "code": "LUGAS_HEADERS_001",

@@ -82,10 +82,17 @@ keys with different types (compile-time never).
 
 ## Feature surface (one-paragraph index; each has a docs page)
 
-- Cookies: `parseCookies(request)` reads the Cookie header; `cookie(name, value, attrs)`
-  serializes Set-Cookie entries (fail-closed, LUGAS_COOKIE_001/002). docs/cookies.md.
+- Cookies: `parseCookies(request)` returns a null-prototype dictionary, even when empty.
+  `cookie(name, value, attrs)` serializes Set-Cookie entries with strict attribute validation
+  (LUGAS_COOKIE_001/002). Host-only session recipe: docs/cookies.md.
 - WebSockets: `websocket({ before?, params?, query?, headers?, message, open?, close?, drain? })`
   route kind; guards short-circuit the upgrade; shutdown closes with 1001. docs/websockets.md.
+- Browser origin guards: `csrfGuard({ trustedOrigins })` checks unsafe requests and accepts a
+  single absolute HTTP(S) `Referer` with an exact serialized origin only when `Origin` is
+  absent. `websocketOriginGuard({ trustedOrigins })` always requires an exact `Origin` before
+  upgrade. Both snapshot unique serialized HTTP(S) origins without wildcards (LUGAS_ORIGIN_001
+  on invalid config), reject with 403 Problem Details, and are independent of auth and CORS.
+  docs/cookies.md, docs/websockets.md.
 - Production: `defineApp({ secureHeaders })` (nosniff, X-Frame-Options DENY, CSP opt-in)
   and `defineApp({ health })` (/health liveness, /ready readiness over the init gate). docs/production.md.
 - Uploads: `form({ maxFields?, maxFiles?, maxFileSize? })` body descriptor; native FormData

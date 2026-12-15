@@ -62,6 +62,10 @@ Zero production dependencies carries over as a hard constraint; WebSockets are p
 
 Implementation issue [#366](https://github.com/ther12k/lugas/issues/366) (M9-003) delivers behavior tests (guard rejection, 426, typed context across open/message/close, shutdown close-1001, multi-route multiplexing), `docs/websockets.md`, and `examples/websockets/`; evidence report `docs/reports/issues/M9-003.md`.
 
+## Amendment — 2026-12-15 (SEC-003, Slice 3)
+
+[ADR-0038](0038-browser-origin-guards.md) supersedes the app-recipe consequence with the official opt-in `websocketOriginGuard()` in pre-upgrade `before` guards. It requires an exact trusted `Origin`, independently of authentication. CORS still does not apply to WebSocket handshakes; Bun's upgrade path is unchanged.
+
 ## Revisit trigger
 
 If applications demonstrate repeated message-codec boilerplate, a pure `parseJsonMessage` helper (function, not wrapper) can be added with its own evidence. If Bun ships per-route WebSocket handlers or upgrade middleware, this ADR's multiplexing decision should be revisited for simplification.

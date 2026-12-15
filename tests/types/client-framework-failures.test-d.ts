@@ -10,7 +10,7 @@ import { route } from "../../src/core/route";
 import { guard } from "../../src/core/guard";
 import { json } from "../../src/core/response";
 import type { AppContract } from "../../src/core/contract";
-import type { ClientOutcomesFor } from "../../src/client/types";
+import type { ClientOutcomesFor, FrameworkProblemBody } from "../../src/client/types";
 import type { ValidationProblemFields } from "../../src/internal/validation-problem";
 
 type Expect<T extends true> = T;
@@ -38,9 +38,11 @@ const app = defineApp({
 });
 type Contract = AppContract<typeof app>;
 
-// 1. Declared params+body schemas add exactly 400/415/422 to the union.
+// 1. Declared params+body schemas add exactly 400/413/415/422 to the union
+//    (413 since SEC-001: a framework-parsed body always has an effective
+//    byte budget — 1 MiB by default).
 type UserOutcomes = ClientOutcomesFor<Contract, "/users/:id", "PUT">;
-type _userStatuses = Expect<Equal<UserOutcomes["status"], 200 | 400 | 415 | 422>>;
+type _userStatuses = Expect<Equal<UserOutcomes["status"], 200 | 400 | 413 | 415 | 422>>;
 
 // 2. Each failure branch is the wire Problem Details document, branchable
 //    without casts: `code` is the literal failure kind.
@@ -49,6 +51,8 @@ type _invalid422Code = Expect<Equal<Invalid422["body"]["code"], "VALIDATION_FAIL
 type _invalid422Status = Expect<Equal<Invalid422["body"]["status"], 422>>;
 type _media415Code = Expect<Equal<Extract<UserOutcomes, { status: 415 }>["body"]["code"], "UNSUPPORTED_MEDIA_TYPE">>;
 type _json400Code = Expect<Equal<Extract<UserOutcomes, { status: 400 }>["body"]["code"], "MALFORMED_JSON">>;
+// 413 payload is absentable (bare transport 413 carries no Problem body).
+type _budget413Body = Expect<Equal<Extract<UserOutcomes, { status: 413 }>["body"], FrameworkProblemBody<"BODY_BUDGET_EXCEEDED", 413> | undefined>>;
 type _issuesShape = Expect<Equal<NonNullable<Invalid422["body"]["issues"]>[number]["message"], string>>;
 
 // 3. The typed problem body is compatible with the runtime construction

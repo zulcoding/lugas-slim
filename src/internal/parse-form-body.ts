@@ -8,6 +8,7 @@
  * parser; the budget guarantee comes from bounding the bytes before parse.
  */
 import type { FormDescriptor, FormRepeated, MultipartBody, MultipartBodyPreserved } from "../core/form";
+import { contentLengthExceedsBudget, DEFAULT_BODY_BUDGET_BYTES } from "./body-budget";
 import {
   createBodyBudgetProblem,
   createFormLimitProblem,
@@ -27,10 +28,9 @@ function isMultipartContentType(contentType: string | null): boolean {
 
 async function readBodyBytesBounded(
   request: Request,
-  budget: number | undefined,
+  budget: number,
 ): Promise<{ ok: true; bytes: Uint8Array<ArrayBuffer> } | { ok: false; kind: "budget_exceeded" | "empty" }> {
-  const contentLength = Number(request.headers.get("content-length") ?? Number.NaN);
-  if (Number.isFinite(contentLength) && budget !== undefined && contentLength > budget) {
+  if (contentLengthExceedsBudget(request.headers.get("content-length"), budget)) {
     return { ok: false, kind: "budget_exceeded" };
   }
   if (request.body === null) return { ok: false, kind: "empty" };
@@ -41,7 +41,7 @@ async function readBodyBytesBounded(
     const { done, value } = await reader.read();
     if (done) break;
     received += value!.byteLength;
-    if (budget !== undefined && received > budget) {
+    if (received > budget) {
       try {
         await reader.cancel();
       } catch {
@@ -63,7 +63,7 @@ async function readBodyBytesBounded(
 export async function parseFormBody(
   request: Request,
   descriptor: FormDescriptor<FormRepeated>,
-  budget: number | undefined,
+  budget = DEFAULT_BODY_BUDGET_BYTES,
 ): Promise<ParseFormBodyResult> {
   const contentType = request.headers.get("content-type");
   if (!isMultipartContentType(contentType)) {

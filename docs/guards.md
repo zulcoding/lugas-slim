@@ -73,6 +73,14 @@ export default defineApp({
 
 Ordering is the contract: `requireAdmin` runs only if `authenticate` enriched (not short-circuited), and it can read `ctx.user`. The same guard list syntax works inside modules, and guards compose with validation — guards run after **all** validation slots (params, query, headers, and body) and immediately before the handler in the compiled pipeline. A guard therefore never sees an invalid body first: cheap rejection of unauthenticated traffic before body parsing is a deployment concern (front it with a proxy or declare the route without a body slot), not a guard-ordering guarantee.
 
+## First-party guard factories
+
+- [`rateLimit()`](./rate-limit.md) enforces an application-scoped quota and rejects over-limit requests with `429`.
+- [`csrfGuard({ trustedOrigins })`](./cookies.md#csrf-protection) checks the origin of unsafe requests to cookie-authenticated browser routes.
+- [`websocketOriginGuard({ trustedOrigins })`](./websockets.md#cookie-authenticated-sockets) requires an allowed `Origin` before WebSocket upgrade.
+
+Origin guards add no context fields and do not authenticate callers. Both snapshot a non-empty list of unique, exact serialized HTTP(S) origins such as `https://app.example.com` or `http://localhost:3000`. Use `new URL(value).origin` to see the serialized form; omit trailing slashes, paths, query strings, fragments, credentials, and default ports. Wildcards, `null`, duplicates, and unknown own config keys (even if `undefined`) throw `LUGAS_ORIGIN_001` at construction.
+
 ## Typed enrichment
 
 The handler's context type is **computed from the route descriptor**: each guard's non-`Response` return type is intersected in declaration order.

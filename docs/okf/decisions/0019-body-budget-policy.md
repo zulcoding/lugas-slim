@@ -67,3 +67,9 @@ Acceptance must include a Lugas-level rejection exercised with a threshold below
 ## Revisit trigger
 
 Bun changes the wire shape or enforcement point of body-size rejections within the supported 1.4.x line; or a production deployment demonstrates that a single server ceiling plus the defined budget formula cannot express a real topology.
+
+## Amendment — 2026-12-15 (SEC-001)
+
+This amendment supersedes the compatibility rule and unset-budget fallback above. Framework-parsed JSON and multipart bodies select `routeOverride ?? applicationDefault ?? 1_048_576` bytes. When `maxRequestBodySize` is explicitly configured, the pipeline clamps that selection per request to the ceiling of the listener that accepted the request (per-listener binding, not an app-wide slot). Only explicit app and route budgets can trigger `LUGAS_BODY_003` at startup; the 1 MiB framework default clamps without rejecting startup. Without an explicit ceiling, Bun still enforces its own transport default independently.
+
+Both parsers accept exactly the effective budget and reject overflow before parsing, with `413 BODY_BUDGET_EXCEEDED` Problem Details. The narrower raw-route implementation is unchanged: no framework body reads or parser budget, and a route budget without a declared body is rejected. Bun transport rejections remain distinct bare `413` responses. Evidence: `docs/reports/issues/SEC-001.md`.

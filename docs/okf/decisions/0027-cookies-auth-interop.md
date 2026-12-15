@@ -44,7 +44,7 @@ Lugas ships two additive root exports (HTTP primitives, core-adjacent like `json
 - Positive: the cookie-based auth story completes with two pure functions — no lifecycle, no pipeline, no config surface added.
 - Positive: the framework's fail-closed character extends to the one place cookies genuinely fail (serialization), while staying honest about the read path.
 - Cost/tradeoff: applications wanting signed cookies write ~10 lines or adopt an interop library; Lugas documents the recipe but ships nothing.
-- Cost/tradeoff: `parseCookies` returns a plain map; repeated cookie names collapse last-wins per RFC 6265 sender rules — documented, not encoded as a richer type.
+- Cost/tradeoff: `parseCookies` returns a plain map; repeated cookie names collapse last-wins by Lugas policy, not by RFC 6265 requirement — documented, not encoded as a richer type.
 - Compatibility effect: two additive root exports; nothing existing changes.
 
 ## Alternatives considered
@@ -58,6 +58,18 @@ Lugas ships two additive root exports (HTTP primitives, core-adjacent like `json
 ## Evidence
 
 Implementation issue [#362](https://github.com/ther12k/lugas/issues/362) (M9-002) delivers behavior tests (parsing leniency, serialization attributes, fail-closed diagnostics, multi-cookie composition through `lugas/testing`), the `docs/cookies.md` interop recipe, and diagnostics goldens; evidence report `docs/reports/issues/M9-002.md`.
+
+## Amendment — 2026-12-15 (SEC-002 / SEC-006)
+
+- The original plain-map description is superseded: `parseCookies()` always returns a null-prototype dictionary, including for missing, empty, or malformed-only input. Parsed names such as `__proto__` and `constructor` are ordinary own keys. Leniency and last-wins semantics are unchanged.
+- `cookie()` only reads own attributes, rejects unknown own keys even when their values are `undefined`, and treats `undefined` as omission for recognized keys. It enforces the attribute grammar in `docs/cookies.md`, including the 1601–9999 UTC year range for Expires so browsers can parse it. Values accept the RFC 6265 §4.1.1 cookie-octet set, optionally double-quoted. Invalid combinations include insecure `Partitioned` and violations of the case-insensitive `__Secure-` or `__Host-` requirements. The existing diagnostic codes and canonical serialization order are unchanged.
+- The official session recipe in `docs/cookies.md` uses `HttpOnly`, `Secure`, `SameSite=Lax`, and `Path=/` with no `Domain`; `__Host-` is recommended. The two-primitive decision is unchanged: no session defaults, signing, or auth API. CSRF and WebSocket Origin policy are outside this slice.
+
+See Slice 2 evidence in `docs/reports/issues/SEC-002.md`.
+
+## Amendment — 2026-12-15 (SEC-002 / SEC-003, Slice 3)
+
+[ADR-0038](0038-browser-origin-guards.md) supersedes the rejection of first-party CSRF middleware only for an opt-in, fail-closed browser origin guard. App-owned authentication remains independent; the cookie primitive contract and the exclusions for CSRF token machinery, session storage, signing, and identity are unchanged.
 
 ## Revisit trigger
 

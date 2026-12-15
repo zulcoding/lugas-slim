@@ -47,7 +47,9 @@ export type AppConfig<TServices, TRoutes = Readonly<Record<string, unknown>>> = 
   /**
    * Application-default body budget in bytes (M7-003, ADR-0019). Applied to
    * routes with a declared framework-parsed body when the route declares no
-   * own `budget`; clamped by the serve-time `maxRequestBodySize` ceiling.
+   * own `budget`. If neither is set, Lugas uses 1 MiB. Set an explicit budget
+   * to allow larger uploads; the effective budget is clamped by the configured
+   * `maxRequestBodySize` ceiling.
    */
   bodyBudget?: number;
   /**
@@ -176,7 +178,7 @@ export function defineApp<
       throw diagnostic("LUGAS_APP_002", `defineApp(): unknown config key '${key}'`, { hint: APP_KEYS_HINT, context: { key } });
     }
   }
-  if (config.bodyBudget !== undefined && (typeof config.bodyBudget !== "number" || !Number.isInteger(config.bodyBudget) || config.bodyBudget <= 0)) {
+  if (config.bodyBudget !== undefined && (typeof config.bodyBudget !== "number" || !Number.isSafeInteger(config.bodyBudget) || config.bodyBudget <= 0)) {
     throw diagnostic("LUGAS_BODY_001", "defineApp(): 'bodyBudget' must be a positive integer number of bytes", {
       hint: "bodyBudget is the application default; per-route budgets override it, the server ceiling always wins",
       context: { key: "bodyBudget" },

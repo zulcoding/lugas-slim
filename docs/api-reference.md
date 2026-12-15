@@ -8,6 +8,9 @@
 | `defineModule(config)` | function | stable |
 | `route(config)` | function | stable |
 | `guard(config)` | function | stable |
+| `csrfGuard({ trustedOrigins })` | guard factory for unsafe browser requests | new (SEC-002) |
+| `websocketOriginGuard({ trustedOrigins })` | guard factory for pre-upgrade WebSocket requests | new (SEC-003) |
+| `TrustedOriginsConfig` | shared origin guard config type | new (SEC-002 / SEC-003) |
 | `bindServices<TServices>()` | factory → `{ route, guard }` | new (RF-1) |
 | `service(config)` | function | stable (M7-004) |
 | `drizzleService(config)` | `lugas/drizzle` function | new (M9-001) |
@@ -39,7 +42,7 @@ Opt-in same-origin hosting of a built frontend: explicit navigation ownership, a
 
 ### Body budgets (ADR-0019)
 
-`defineApp({ bodyBudget })` sets an application default; `route({ budget })` sets a per-route override; both are byte counts clamped by `serve({ maxRequestBodySize })`. Budgets require a declared framework-parsed `body` (`LUGAS_BODY_002` otherwise) and above-ceiling configuration is rejected at `serve()` (`LUGAS_BODY_003`). Enforcement is bounded consumption ending in a `413` Problem Details response (`BODY_BUDGET_EXCEEDED`) before validation or handler execution; the transport ceiling's bare `413` is unchanged.
+For a declared JSON or multipart `body`, Lugas selects the first configured byte limit from `route({ budget })` and `defineApp({ bodyBudget })`, falling back to 1 MiB. Use an explicit budget for larger uploads. Lugas clamps the selected budget per request to any explicit `serve({ maxRequestBodySize })` ceiling. Only explicit above-ceiling budgets fail at `serve()` (`LUGAS_BODY_003`); a route budget without a declared body fails with `LUGAS_BODY_002`. Exceeding the parser budget returns `413` Problem Details (`BODY_BUDGET_EXCEEDED`) before body validation or handler execution; Bun's transport rejection is a separate bare `413`.
 
 ### CORS (ADR-0022)
 
@@ -47,11 +50,15 @@ Opt-in same-origin hosting of a built frontend: explicit navigation ownership, a
 
 ### Cookies (ADR-0027)
 
-`parseCookies(request)` parses the request's `Cookie` header per RFC 6265 into a plain `Record<string, string>` — lenient (malformed pairs skipped, duplicates last-wins), never throwing. `cookie(name, value, attrs?)` serializes a `Set-Cookie` entry (`httpOnly`, `secure`, `sameSite`, `path`, `domain`, `maxAge`, `expires`, `partitioned`) composing with the typed response helpers through `init.headers` as `[name, value][]` for multiple cookies. Serialization fails closed: invalid tokens throw `LUGAS_COOKIE_001`, invalid attribute combinations (`SameSite=None` without `Secure`, malformed attributes) throw `LUGAS_COOKIE_002`. No signing, session store, or auth surface. Details: [`docs/cookies.md`](cookies.md).
+`parseCookies(request)` reads the request's `Cookie` header into a null-prototype `Record<string, string>`, including for missing or empty input. Malformed pairs are skipped; Lugas keeps the last occurrence of duplicate names. Use `Object.hasOwn(cookies, name)` to check membership. `cookie(name, value, attrs?)` serializes a `Set-Cookie` entry that composes with typed response helpers through `init.headers` as `[name, value][]` for multiple cookies. Invalid name/value tokens throw `LUGAS_COOKIE_001`; unknown own keys, invalid attribute values, and invalid combinations (including prefix and `Secure` requirements) throw `LUGAS_COOKIE_002`. No session defaults, signing, session store, or auth API. See the [attribute grammar](cookies.md#setting-cookies) and [host-only session recipe](cookies.md#host-only-session-cookie).
 
 ### WebSockets (ADR-0028)
 
-`websocket({ before?, params?, query?, headers?, message, open?, close?, drain? })` declares a WebSocket route whose upgrade decision runs through the ordinary compiled pipeline: guards short-circuit the handshake with real HTTP responses, schema slots validate before the upgrade, and the ADR-0020 traffic gate holds upgrades during service init. Handlers receive Bun's native `ServerWebSocket` unwrapped plus the descriptor-derived context (`message` required). Non-upgrade requests get `426` Problem Details; `lugasLifecycle.shutdown()` closes open sockets with `1001 Going Away` before the drain; a custom `serve()` websocket option conflicts with declared routes (`LUGAS_WS_002`). Details: [`docs/websockets.md`](websockets.md).
+`websocket({ before?, params?, query?, headers?, message, open?, close?, drain? })` declares a WebSocket route whose upgrade decision runs through the ordinary compiled pipeline: guards short-circuit the handshake with real HTTP responses, schema slots validate before the upgrade, and the ADR-0020 traffic gate holds upgrades during service init. Handlers receive Bun's native `ServerWebSocket` unwrapped plus the descriptor-derived context (`message` required). Requests that reach the upgrade decision without WebSocket handshake headers get `426` Problem Details; an origin guard may return `403` first. `lugasLifecycle.shutdown()` closes open sockets with `1001 Going Away` before the drain; a custom `serve()` websocket option conflicts with declared routes (`LUGAS_WS_002`). Details: [`docs/websockets.md`](websockets.md).
+
+### Browser origin guards (ADR-0038)
+
+Place `csrfGuard({ trustedOrigins })` or `websocketOriginGuard({ trustedOrigins })` in `before`. `TrustedOriginsConfig` requires a non-empty list of unique, exact serialized HTTP(S) origins without wildcards; both factories snapshot it at construction or throw `LUGAS_ORIGIN_001`. The guards add no context fields and reject with a typed `403` Problem Details response. `csrfGuard()` skips safe methods; on other methods it uses an unambiguous absolute HTTP(S) `Referer` only if `Origin` is absent. `websocketOriginGuard()` always requires `Origin`, without fallback. Neither guard replaces authentication. See [CSRF protection](cookies.md#csrf-protection) and [cookie-authenticated sockets](websockets.md#cookie-authenticated-sockets).
 
 ### Compression and ETag (ADR-0033)
 

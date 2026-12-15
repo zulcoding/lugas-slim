@@ -37,3 +37,4 @@
 35. [ADR-0035 — Application Fetch Interface (Proposed)](0035-application-fetch-interface.md)
 36. [ADR-0036 — Bounded SSE Producer Backpressure](0036-sse-bounded-backpressure.md)
 37. [ADR-0037 — Opt-In SPA Hosting: Explicit Navigation Ownership and a Policy-Capable Shell](0037-spa-hosting.md)
+38. [ADR-0038 — Fail-Closed Browser Origin Guards](0038-browser-origin-guards.md)

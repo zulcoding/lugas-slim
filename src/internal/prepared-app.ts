@@ -76,7 +76,7 @@ export type PreparedApp = {
   readonly serviceSlots: Record<string, unknown>;
   /** Serve-time gate: Lugas handlers execute only after `gate` settles. */
   readonly trafficGate: { gate: Promise<void>; settled: boolean };
-  /** Body-budget context (M7-003): app default, route budgets, ceiling slot. */
+  /** Body-budget context (M7-003, SEC-001): app default, route budgets, per-listener ceilings. */
   readonly budgets: BudgetsContext;
   /** Compiled CORS policy (M8-001, ADR-0022); undefined when not configured. */
   readonly cors: CompiledCorsPolicy | undefined;
@@ -180,37 +180,37 @@ export function prepareApp<TServices>(config: {
     settled: lifecycleServices.length === 0,
   };
   const gateHandler = (
-    handler: (request: Request) => Response | Promise<Response>,
-  ): (request: Request) => Response | Promise<Response> => {
-    return (request: Request): Response | Promise<Response> => {
-      if (trafficGate.settled) return handler(request);
+    handler: (request: Request, server?: Bun.Server<unknown>) => Response | Promise<Response>,
+  ): (request: Request, server?: Bun.Server<unknown>) => Response | Promise<Response> => {
+    return (request: Request, server?: Bun.Server<unknown>): Response | Promise<Response> => {
+      if (trafficGate.settled) return handler(request, server);
       return Promise.resolve(trafficGate.gate).then(
-        () => handler(request),
+        () => handler(request, server),
         () => problem(503, { title: "unavailable", status: 503, detail: "service initialization did not complete" }),
       );
     };
   };
   const budgetsCtx = createBudgetsContext(config.bodyBudget);
   const telemetryRegistry = createTelemetryRegistry();
-  const compileLugasHandler = (routeId: string, descriptor: unknown): (request: Request) => Response | Promise<Response> => {
+  const compileLugasHandler = (routeId: string, descriptor: unknown): (request: Request, server?: Bun.Server<unknown>) => Response | Promise<Response> => {
     const budget = (descriptor as { budget?: unknown }).budget;
     if (typeof budget === "number") budgetsCtx.routeBudgets.push(budget);
     const inner = gateHandler(withErrorPolicy(compileRoute(routeId, descriptor as never, serviceSlots, budgetsCtx).handler, onError, routeId));
     // M9-007 (ADR-0033): etag evaluates before compression (validators are
     // encoding-independent; a 304 never pays the encode cost) — both inside
     // logging/telemetry so those observe final statuses.
-    let observed: (request: Request) => Response | Promise<Response> = inner;
+    let observed: (request: Request, server?: Bun.Server<unknown>) => Response | Promise<Response> = inner;
     const compressionPolicy = config.compression;
     if (config.etag !== undefined) {
       const etagPolicy = config.etag;
       const innerHandler = observed;
-      observed = (request: Request): Response | Promise<Response> =>
-        Promise.resolve(innerHandler(request)).then((r) => applyEtag(etagPolicy, request, r, compressionPolicy));
+      observed = (request: Request, server?: Bun.Server<unknown>): Response | Promise<Response> =>
+        Promise.resolve(innerHandler(request, server)).then((r) => applyEtag(etagPolicy, request, r, compressionPolicy));
     }
     if (compressionPolicy !== undefined) {
       const innerHandler = observed;
-      observed = (request: Request): Response | Promise<Response> =>
-        Promise.resolve(innerHandler(request)).then((r) => applyCompression(compressionPolicy, request, r));
+      observed = (request: Request, server?: Bun.Server<unknown>): Response | Promise<Response> =>
+        Promise.resolve(innerHandler(request, server)).then((r) => applyCompression(compressionPolicy, request, r));
     }
     // M9-006 (ADR-0032): telemetry wraps INSIDE logging — it mints the
     // request id (when logging.requestIds is on) and stamps x-request-id on
@@ -259,7 +259,7 @@ export function prepareApp<TServices>(config: {
     // later listener stops.
     return (request: Request, server?: Bun.Server<unknown>): Response | Promise<Response> => {
       if (server !== undefined) noteUpgradeServer(request, server);
-      return inner(request);
+      return inner(request, server);
     };
   };
 

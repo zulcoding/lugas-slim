@@ -2,10 +2,10 @@
 
 ## Architecture Boundary
 
-LugasJS delegates request body buffer limits and stream chunk management directly to the native Bun runtime:
+Lugas delegates the transport ceiling to Bun and separately limits bytes consumed by its body parsers:
 
-1. **Bun Authority:** Server-level body constraints are configured via `Bun.serve({ maxRequestBodySize })` (or default runtime limits). Lugas does not duplicate or layer a secondary stream-counting abstraction over Bun.
-2. **Declared JSON Routes:** When a route declares a `body` schema, Lugas reads the body stream once via `request.text()` and parses it as JSON. If the payload is oversized or aborted by Bun, the underlying abort/rejection propagates to the error policy boundary without leaking raw request fragments.
+1. **Bun Authority:** `Bun.serve({ maxRequestBodySize })` (or Bun's runtime default) sets the transport ceiling. No Lugas budget can raise it.
+2. **Declared JSON and Multipart Routes:** When a route declares a `body` schema or `form()` descriptor, Lugas reads the body once and counts bytes before parsing it.
 3. **Undeclared Routes (Pass-Through):** For routes without a `body` schema, Lugas performs zero stream reading or decoding. The native `request.body` (ReadableStream), `request.text()`, `request.formData()`, `request.blob()`, and `request.arrayBuffer()` remain fully available for direct handler access.
 4. **Diagnostic Redaction:** Validation error responses and unexpected failure Problem Details never embed raw payload fragments or stack traces.
 
@@ -17,7 +17,7 @@ LugasJS delegates request body buffer limits and stream chunk management directl
 const server = app.serve({ port: 3000, maxRequestBodySize: 1024 * 1024 });
 ```
 
-This is a named, typed field of the serve options (`SafeServeOptions`). When it is not supplied, Bun's own runtime default applies — existing behavior is unchanged either way.
+This is a named, typed field of the serve options (`SafeServeOptions`). When it is not supplied, Bun's own runtime default applies at the transport layer.
 
 ## Observed transport rejection (pinned behavior, Bun 1.4.x)
 
@@ -31,16 +31,17 @@ The ceiling is enforced by Bun **while consuming the body**, before Lugas parses
 
 Client-side aborts while a body is still streaming are transport failures as well: the client observes its own abort error, and no fabricated response or handler execution occurs.
 
-## Body budgets (M7-003, ADR-0019 as amended)
+## Body budgets (ADR-0019, SEC-001)
 
-Routes that declare a framework-parsed `body` may enforce a Lugas-level budget, layered under the delegated ceiling:
+Framework-parsed JSON and multipart bodies have a **1 MiB (1,048,576 byte) default**. This is a limit on the entire raw body, not just its parsed values or files.
 
-- Selection: `effectiveBudget = min(serverCeiling, route.budget ?? app.bodyBudget)`. A route `budget` relaxes the application default (`defineApp({ bodyBudget })`), never the ceiling.
-- Startup rejection: a budget above an explicitly configured `maxRequestBodySize` fails at `serve()` (`LUGAS_BODY_003`); budgets on routes without a declared `body` are rejected at `defineApp()` (`LUGAS_BODY_002`, the accepted narrower form — no silently inert budgets); invalid shapes fail at definition (`LUGAS_BODY_001`).
-- Enforcement point: bounded consumption — a `Content-Length` above the budget rejects without reading; chunked bodies are counted byte-by-byte and all further reads stop at overflow. The oversized request never reaches schema validation or the handler.
-- Rejection envelope: the Lugas-level rejection is `413` **Problem Details** (`BODY_BUDGET_EXCEEDED`) — deliberately distinct from the bare, empty-body transport `413` the delegated ceiling produces. Both are pinned side by side in `tests/security/body-budgets.test.ts`.
-- No configuration → existing server-ceiling behavior, byte-for-byte unchanged (regression-tested).
+- **Selection:** `selectedBudget = route.budget ?? app.bodyBudget ?? 1_048_576`. Use `route({ budget })` or `defineApp({ bodyBudget })` to allow uploads larger than the default. The route budget overrides the app budget and can be lower or higher.
+- **Ceiling:** Lugas resolves the budget per request against the receiving listener. When that listener's `maxRequestBodySize` is explicitly configured, the effective budget is `min(selectedBudget, maxRequestBodySize)`. Otherwise Lugas uses the selected budget, and Bun still enforces its runtime ceiling independently.
+- **Startup validation:** An explicit app or route budget above the configured ceiling fails at `serve()` (`LUGAS_BODY_003`). The framework default never causes this error; a smaller ceiling simply clamps it. Invalid budget values fail at definition (`LUGAS_BODY_001`).
+- **Inclusive boundary:** JSON and multipart accept exactly the effective budget in bytes and reject one byte more. An oversized `Content-Length` is refused before reading, and the stream is counted even without that header. Overflow stops consumption before parsing, body schema validation, or handler execution.
+- **Rejection envelope:** Parser budget violations return `413` **Problem Details** (`BODY_BUDGET_EXCEEDED`). If Bun rejects the request at the transport ceiling, the result is a bare, empty-body `413` instead.
+- **Raw routes:** Without a declared `body`, Lugas does not read or limit the body; only the transport ceiling applies. A route `budget` without a `body` fails with `LUGAS_BODY_002`.
 
 ## Scope note
 
-Without an explicit `maxRequestBodySize`, Bun's runtime default remains the ceiling and budgets enforce as configured (clamping against an unknown ceiling is not claimed).
+If the same app is served more than once, each listener's parser clamp binds to that listener's own `maxRequestBodySize` (Bun passes the receiving server to route handlers): a second listener with a smaller ceiling does not change the first listener's behavior, and vice versa. Each listener also enforces its own Bun transport ceiling.

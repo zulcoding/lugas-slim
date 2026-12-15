@@ -39,7 +39,10 @@ export type RouteConfig<
   body?: TBody;
   /**
    * Route-specific body budget in bytes (M7-003, ADR-0019). Requires a
-   * declared framework-parsed `body`; clamped by the server ceiling.
+   * declared framework-parsed `body`. Overrides the app's `bodyBudget`;
+   * if neither is set, Lugas uses 1 MiB. Set an explicit budget
+   * to allow larger uploads; the effective budget is clamped by the configured
+   * `maxRequestBodySize` ceiling.
    */
   budget?: number;
   /**
@@ -86,7 +89,7 @@ export function route<
   if (typeof config.handler !== "function") {
     throw diagnostic("LUGAS_ROUTE_003", "route(): 'handler' must be a function", { hint: "handler receives the validated context and returns a Response" });
   }
-  if (config.budget !== undefined && (typeof config.budget !== "number" || !Number.isInteger(config.budget) || config.budget <= 0)) {
+  if (config.budget !== undefined && (typeof config.budget !== "number" || !Number.isSafeInteger(config.budget) || config.budget <= 0)) {
     throw diagnostic("LUGAS_BODY_001", "route(): 'budget' must be a positive integer number of bytes", {
       hint: "budgets clamp to the server ceiling; override the app default, never the ceiling",
       context: { key: "budget" },

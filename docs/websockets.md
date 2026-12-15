@@ -15,21 +15,16 @@ Lugas wires WebSockets into the route map on **Bun's native WebSocket surface** 
 ## Declaring a websocket route
 
 ```ts
-import { defineApp, guard, websocket } from "lugas";
+import { defineApp, websocket, websocketOriginGuard } from "lugas";
+import { authGuard } from "./auth";
 
-const auth = guard({
-  name: "auth",
-  handler: ({ request }) => {
-    const token = new URL(request.url).searchParams.get("token");
-    return token === "secret" ? { user: "usr_1" } : new Response(null, { status: 401 });
-  },
-});
+const checkOrigin = websocketOriginGuard({ trustedOrigins: ["https://app.example.com"] });
 
 export default defineApp({
   routes: {
     "/ws": {
       GET: websocket({
-        before: [auth],                                  // runs BEFORE the upgrade
+        before: [checkOrigin, authGuard],
         message: (ws, message, ctx) => ws.send(`echo to ${ctx.user}: ${message}`),
         open: (ws, ctx) => ws.send(`welcome ${ctx.user}`),
         close: (ws, code, reason, ctx) => { /* cleanup per socket */ },
@@ -73,25 +68,17 @@ GET: websocket({
 
 Requests that reach the upgrade decision without WebSocket handshake headers return **`426 Upgrade Required`** — honest HTTP for an honest mistake (a browser navigating to `ws://…`'s http twin, say), never a hang. A well-formed handshake that the server cannot complete (a listener stopping mid-flight) answers **`503`** instead — a retryable server-side state, not a client mistake.
 
+### Cookie-authenticated sockets
+
+Require both `websocketOriginGuard()` and an independent auth guard as in the example above. Origin-first rejects disallowed origins with `403` before session lookup; auth-first is also valid. The first short-circuit wins, and a trusted origin never authenticates the caller.
+
+The guard always checks `Origin`, including on the GET handshake. It requires an exact match against a configured HTTP(S) origin (scheme, host, and port). Missing, malformed, `null`, or untrusted origins produce a generic `403` Problem Details response before upgrade. There is no `Referer` fallback: browsers send `Origin` on WebSocket handshakes (RFC 6455), and non-browser clients must explicitly set it on guarded sockets. [CORS](./cors.md) does not apply to WebSocket handshakes and cannot protect them.
+
 ## What Lugas does not do
 
 - **No wrapper class.** The socket is Bun's `ServerWebSocket`. Sub-protocol negotiation, `binaryType`, backpressure (`bufferedAmount`, `drain`), and pub/sub channels (`ws.subscribe`/`ws.publish`/`ws.publishText`) are native API — used directly.
 - **`ws.publish` does not echo to the sender** (Bun's pub/sub semantics, dogfood finding RF-7). A published message reaches every *other* subscriber of the channel — the publishing socket itself does not receive it. Presence code written against "broadcast includes me" hangs silently: the sender's own state must be set locally (`ws.send` for the sender, `publish` for the room). The worked pattern is in [`examples/realworld/`](https://github.com/ther12k/lugas/blob/main/examples/realworld/).
 - **No message codec.** Messages are `string | Uint8Array`; JSON parsing is `JSON.parse` in your handler (see the revisit trigger in ADR-0028 before expecting a helper).
-- **No CORS on handshakes.** The WebSocket handshake is not subject to browser CORS, so the first-party [CORS](./cors.md) policy cannot protect it. **Check the `Origin` header in a guard** for browser-facing sockets:
-
-  ```ts
-  const sameOrigin = guard({
-    name: "same-origin",
-    handler: ({ request }) => {
-      const origin = request.headers.get("origin");
-      if (origin !== undefined && origin !== null && new URL(origin).host !== new URL(request.url).host) {
-        return new Response(null, { status: 403 });
-      }
-      return {};
-    },
-  });
-  ```
 
 ## Shutdown semantics
 

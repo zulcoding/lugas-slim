@@ -109,14 +109,14 @@ The union is not only handler and guard outcomes. Routes that **declare schemas*
 | Route declares… | Added to the union |
 |---|---|
 | any schema slot (`params`, `query`, `headers`, `body`) | `422` `VALIDATION_FAILED` |
-| a `body` schema (JSON) | `415` `UNSUPPORTED_MEDIA_TYPE`, `400` `MALFORMED_JSON` |
+| a `body` schema (JSON) | `415` `UNSUPPORTED_MEDIA_TYPE`, `400` `MALFORMED_JSON`, `413` `BODY_BUDGET_EXCEEDED` |
 | a [`form()`](./uploads.md) body | `415` `UNSUPPORTED_MEDIA_TYPE`, `400` `MALFORMED_MULTIPART`, `413` `FORM_LIMIT_EXCEEDED`/`BODY_BUDGET_EXCEEDED` (Problem body) |
 
 Each failure branch carries the Problem Details document the framework emits (`code` is the literal failure kind, `issues` the normalized validation issues). Routes that declare no schemas gain nothing.
 
 Two honest boundaries:
 
-- **413 is not in the union for JSON-schema routes.** Whether a body budget applies (route `budget`, app default, serve ceiling) is runtime configuration, and an out-of-union status still arrives safely: the runtime branch follows the actual response, and the result always carries `status`, the decoded payload slot, and `response`.
+- **413 is in the union for JSON-schema routes.** A framework-parsed body always has an effective [parser budget](./body-limits.md) (route `budget`, app `bodyBudget`, or the 1 MiB default), so budget rejection is a declared-capability outcome; only the budget value is runtime configuration. As with multipart, the payload is absentable because Bun's transport ceiling can bare-413 first.
 - **The transport ceiling can bare-413 `form()` routes too.** Lugas-level 413s (`FORM_LIMIT_EXCEEDED`, `BODY_BUDGET_EXCEEDED`) always carry a Problem body, but Bun's `maxRequestBodySize` can reject the same request before the framework sees it — empty body, no Problem document. The multipart `413` branch therefore types its payload as **absentable** (`…ProblemBody | undefined`): narrow before reading Problem fields, and never assume `status: 413` alone identifies the rejection's origin. The decoder never manufactures a body. That rejection is Bun's alone, so it carries no CORS headers either — a cross-origin browser caller cannot read it and gets a failed request rather than a `413`.
 
 ### Multipart uploads through the typed client

@@ -109,6 +109,7 @@ export function createApp() {
       },
       "/api/uploads": {
         POST: route({
+          budget: 3 * 1024 * 1024,
           body: form({ repeated: "preserve", maxFileSize: 1024 * 1024 }),
           handler: (ctx) =>
             json(201, {
